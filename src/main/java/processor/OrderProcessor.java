@@ -30,85 +30,75 @@ public class OrderProcessor {
         this.productRepository = productRepository;
     }
 
-    public Order processOrder(Cart cart, Customer customer) {
+    public void processOrder(Cart cart, Customer customer) {
 
-        if (cart == null) {
-            throw new OrderProcessingException("Cart cannot be null");
-        }
+        validateOrder(cart, customer);
 
-        if (customer == null) {
-            throw new OrderProcessingException("Customer cannot be null");
-        }
+        List<CartItem> cartItems = new ArrayList<>(cart.getItems());
 
-        if (cart.isEmpty()) {
-            throw new OrderProcessingException("Cart is empty");
-        }
-
-        List<Product> productsToUpdate = new ArrayList<>();
+        Map<Integer, Product> productsToUpdate = new HashMap<>();
         Map<Integer, Integer> oldQuantities = new HashMap<>();
 
-        for (CartItem item : cart.getItems()) {
-            Product product = productRepository.findById(
-                item.getProduct().getId()
-            ).orElseThrow(() ->
-                new ProductNotFoundException(
-                    "Product not found: " + item.getProduct().getId()
-                )
-            );
+        for (CartItem item : cartItems) {
+
+            int productId = item.getProduct().getId();
+
+            Product product = productRepository.findById(productId)
+                .orElseThrow(() ->
+                    new ProductNotFoundException(
+                        "Product not found: " + productId
+                    )
+                );
 
             if (product.getQuantity() < item.getQuantity()) {
                 throw new InsufficientStockException(
-                    "Not enough stock for product: " + product.getId()
+                    "Not enough stock for product: " + productId
                 );
             }
 
-            productsToUpdate.add(product);
-            oldQuantities.put(product.getId(), product.getQuantity());
-        }
-
-        List<CartItem> orderedItems = new ArrayList<>();
-
-        for (CartItem item : cart.getItems()) {
-            orderedItems.add(
-                CartItem.of(item.getProduct(), item.getQuantity())
-            );
+            productsToUpdate.put(productId, product);
+            oldQuantities.put(productId, product.getQuantity());
         }
 
         try {
-            for (int i = 0; i < productsToUpdate.size(); i++) {
-                Product product = productsToUpdate.get(i);
-                CartItem item = cart.getItems().get(i);
+            for (CartItem item : cartItems) {
 
-                int newQuantity = product.getQuantity() - item.getQuantity();
+                Product product = productsToUpdate.get(
+                    item.getProduct().getId()
+                );
+
+                int newQuantity =
+                    product.getQuantity() - item.getQuantity();
 
                 product.setQuantity(newQuantity);
 
                 productRepository.update(product.getId(), product);
             }
 
-            Order order = new Order(
+           new Order(
                 ORDER_ID.getAndIncrement(),
                 customer,
                 cart
             );
             cart.clearCart();
 
-            return order;
         } catch (Exception e) {
-            for (Product product : productsToUpdate) {
+            for (Map.Entry<Integer, Integer> entry : oldQuantities.entrySet()) {
+
                 try {
-                    int oldQuantity = oldQuantities.get(product.getId());
+                    int productId = entry.getKey();
+                    int oldQuantity = entry.getValue();
 
-                    Product currentProduct = productRepository
-                        .findById(product.getId())
-                        .orElse(product);
+                    Product product = productRepository.findById(productId)
+                        .orElseThrow(() ->
+                            new ProductNotFoundException(
+                                "Cannot rollback product: " + productId
+                            )
+                        );
 
-                    currentProduct.setQuantity(oldQuantity);
+                    product.setQuantity(oldQuantity);
 
-                    productRepository.update(
-                        currentProduct.getId(),
-                        currentProduct
-                    );
+                    productRepository.update(productId, product);
 
                 } catch (Exception rollbackException) {
                     e.addSuppressed(rollbackException);
@@ -126,4 +116,24 @@ public class OrderProcessor {
         }
     }
 
+    private void validateOrder(Cart cart, Customer customer) {
+
+        if (cart == null) {
+            throw new OrderProcessingException(
+                "Cart cannot be null"
+            );
+        }
+
+        if (customer == null) {
+            throw new OrderProcessingException(
+                "Customer cannot be null"
+            );
+        }
+
+        if (cart.isEmpty()) {
+            throw new OrderProcessingException(
+                "Cart is empty"
+            );
+        }
+    }
 }
