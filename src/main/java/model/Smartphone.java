@@ -2,13 +2,14 @@ package model;
 
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-
+import lombok.ToString;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
 @NoArgsConstructor
 @Getter
+@ToString(callSuper = true)
 public class Smartphone extends Product {
     private String color;
     private int batteryCapacity;
