@@ -74,11 +74,11 @@ public class Main {
                         }
                         //pytanie czy mamy inicjalizować klienta przed, czy moze pobrać dane klienta po całej akcji, przed finalizacją
                         //ja zakładam że użytkownik ma już konto, dlatego tworze na te potrzeby INIT CUSTOMEr
+                        //pytanie - bo task 8 zakłada na ogarnienie czasu - co to znaczy? bo w Order, mam juz niby localdatetime.now - wiec to załatwia sprawe taska
                         System.out.println("Your order:");
                         cart.displayCart();
                         System.out.println("Total price: " + cart.getTotalPrice());
                         orderProcessor.processOrder(cart, customer);
-                        cart.clearCart();
                         System.out.println("Order successfully placed!");
                         break;
 
