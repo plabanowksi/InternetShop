@@ -1,35 +1,42 @@
-
 package model;
 
+import exception.InvalidCartItemException;
 import lombok.Getter;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
 
 import java.math.BigDecimal;
 
 @Getter
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class CartItem {
-
     private final Product product;
     private int quantity;
 
-    public CartItem(Product product, int quantity) {
+    public static CartItem of(Product product, int quantity) {
         if (product == null) {
-            throw new IllegalArgumentException("Product cannot be null");
+            throw new InvalidCartItemException(
+                "Product cannot be null"
+            );
         }
 
         if (quantity <= 0) {
-            throw new IllegalArgumentException("Quantity must be positive");
+            throw new InvalidCartItemException(
+                "Quantity must be positive"
+            );
         }
 
-        this.product = product;
-        this.quantity = quantity;
+        return new CartItem(product, quantity);
     }
 
     public void increaseQuantity(int quantity) {
         if (quantity <= 0) {
-            throw new IllegalArgumentException("Quantity must be positive");
+            throw new InvalidCartItemException(
+                "Quantity must be positive"
+            );
         }
 
-        this.quantity += quantity;
+        this.quantity = Math.addExact(this.quantity, quantity);
     }
 
     public BigDecimal getTotalPrice() {
