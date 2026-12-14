@@ -9,10 +9,6 @@ import model.Customer;
 import model.Order;
 import model.Product;
 import repository.ProductRepository;
-import java.io.IOException;
-import java.math.BigDecimal;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -78,8 +74,6 @@ public class OrderProcessor {
             );
         }
 
-        BigDecimal totalPrice = cart.getTotalPrice();
-
         try {
             for (int i = 0; i < productsToUpdate.size(); i++) {
                 Product product = productsToUpdate.get(i);
@@ -97,7 +91,6 @@ public class OrderProcessor {
                 customer,
                 cart
             );
-            generateInvoice(order);
             cart.clearCart();
 
             return order;
@@ -133,69 +126,4 @@ public class OrderProcessor {
         }
     }
 
-    public void generateInvoice(Order order) {
-
-        if (order == null) {
-            throw new OrderProcessingException(
-                "Cannot generate invoice for null order"
-            );
-        }
-
-        StringBuilder invoice = new StringBuilder();
-
-        invoice.append("========== INVOICE ==========\n");
-        invoice.append("Order ID: ").append(order.getId()).append("\n");
-        invoice.append("Order date: ").append(order.getOrderDate()).append("\n");
-        invoice.append("Customer: ").append(order.getCustomer()).append("\n");
-        invoice.append("-----------------------------\n");
-
-        for (CartItem item : order.getItems()) {
-
-            Product product = item.getProduct();
-
-            invoice.append("Product: ")
-                .append(product.getName())
-                .append("\n");
-
-            invoice.append("Quantity: ")
-                .append(item.getQuantity())
-                .append("\n");
-
-            invoice.append("Unit price: ")
-                .append(product.getPrice())
-                .append("\n");
-
-            invoice.append("Total: ")
-                .append(item.getTotalPrice())
-                .append("\n");
-
-            invoice.append("-----------------------------\n");
-        }
-
-        invoice.append("TOTAL PRICE: ")
-            .append(order.getTotalPrice())
-            .append("\n");
-
-        invoice.append("=============================\n");
-
-        try {
-            Path invoiceDirectory = Path.of("invoices");
-
-            Files.createDirectories(invoiceDirectory);
-
-            Path invoiceFile = invoiceDirectory.resolve(
-                "invoice-" + order.getId() + ".txt"
-            );
-
-            Files.writeString(invoiceFile, invoice.toString());
-
-            System.out.println("Invoice generated: " + invoiceFile);
-
-        } catch (IOException e) {
-            throw new OrderProcessingException(
-                "Could not generate invoice",
-                e
-            );
-        }
-    }
 }
