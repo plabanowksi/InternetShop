@@ -10,8 +10,7 @@ import java.util.List;
 
 public final class InvoiceMapper {
 
-    private InvoiceMapper() {
-    }
+    private InvoiceMapper() {}
 
     public static Invoice toInvoice(Order order, int invoiceId) {
         List<InvoiceItem> items = order.getItems()
@@ -32,6 +31,11 @@ public final class InvoiceMapper {
                 + order.getCustomer().getLastName(),
             order.getCustomer().getEmail(),
             items,
+            order.getOriginalPrice(),
+            order.getDiscountCode() == null
+                ? null
+                : order.getDiscountCode().name(),
+            order.getDiscountAmount(),
             order.getTotalPrice()
         );
     }
@@ -49,11 +53,13 @@ public final class InvoiceMapper {
             .customerName(invoice.getCustomerName())
             .customerEmail(invoice.getCustomerEmail())
             .items(items)
+            .originalPrice(invoice.getOriginalPrice())
+            .discountCode(invoice.getDiscountCode())
+            .discountAmount(invoice.getDiscountAmount())
             .totalPrice(invoice.getTotalPrice())
             .issueDate(invoice.getIssueDate())
             .build();
     }
-
     private static InvoiceItemDTO toItemDTO(InvoiceItem item) {
         return InvoiceItemDTO.builder()
             .productId(item.getProductId())

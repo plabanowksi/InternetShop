@@ -16,6 +16,9 @@ public class InvoiceDTO {
     String customerName;
     String customerEmail;
     List<InvoiceItemDTO> items;
+    BigDecimal originalPrice;
+    String discountCode;
+    BigDecimal discountAmount;
     BigDecimal totalPrice;
     LocalDateTime issueDate;
 }
