@@ -1,9 +1,13 @@
 package service.impl;
 
-import dto.CartItemDTO;
 import dto.OrderDTO;
-import exception.*;
+import exception.CustomerNotFoundException;
+import exception.EmptyCartException;
+import exception.InsufficientStockException;
+import exception.OrderProcessingException;
+import exception.ProductNotFoundException;
 import lombok.RequiredArgsConstructor;
+import mapper.OrderMapper;
 import model.Cart;
 import model.CartItem;
 import model.Customer;
@@ -13,6 +17,7 @@ import repository.CartRepository;
 import repository.CustomerRepository;
 import repository.OrderRepository;
 import repository.ProductRepository;
+import service.InvoiceService;
 import service.OrderService;
 import util.IdGenerator;
 
@@ -23,10 +28,12 @@ import java.util.Map;
 
 @RequiredArgsConstructor
 public class OrderServiceImpl implements OrderService {
+
     private final OrderRepository orderRepository;
     private final CustomerRepository customerRepository;
     private final CartRepository cartRepository;
     private final ProductRepository productRepository;
+    private final InvoiceService invoiceService;
 
     @Override
     public OrderDTO createOrder(int customerId) {
@@ -48,6 +55,7 @@ public class OrderServiceImpl implements OrderService {
         Order order = new Order(IdGenerator.nextOrderId(), customer, cart);
 
         boolean orderSaved = false;
+        boolean invoiceCreated = false;
 
         try {
             updateStock(cartItems, productsToUpdate);
@@ -55,12 +63,23 @@ public class OrderServiceImpl implements OrderService {
             orderRepository.save(order);
             orderSaved = true;
 
+            invoiceService.createInvoice(order.getId());
+            invoiceCreated = true;
+
             cart.clearCart();
             cartRepository.save(cart);
 
-            return mapToDTO(order);
+            return OrderMapper.toDTO(order);
 
         } catch (RuntimeException e) {
+            if (invoiceCreated) {
+                try {
+                    invoiceService.deleteInvoiceByOrderId(order.getId());
+                } catch (RuntimeException rollbackException) {
+                    e.addSuppressed(rollbackException);
+                }
+            }
+
             rollbackStock(productsToUpdate, oldQuantities, e);
 
             if (orderSaved) {
@@ -146,27 +165,4 @@ public class OrderServiceImpl implements OrderService {
         }
     }
 
-    private OrderDTO mapToDTO(Order order) {
-        List<CartItemDTO> items = order.getItems()
-            .stream()
-            .map(item -> CartItemDTO.builder()
-                .productId(item.getProduct().getId())
-                .productName(item.getProduct().getName())
-                .quantity(item.getQuantity())
-                .unitPrice(item.getProduct().getPrice())
-                .totalPrice(item.getTotalPrice())
-                .build())
-            .toList();
-
-        Customer customer = order.getCustomer();
-
-        return OrderDTO.builder()
-            .id(order.getId())
-            .customerId(customer.getId())
-            .customerName(customer.getFirstName() + " " + customer.getLastName())
-            .items(items)
-            .totalPrice(order.getTotalPrice())
-            .orderDate(order.getOrderDate())
-            .build();
-    }
 }
