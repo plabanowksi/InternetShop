@@ -1,3 +1,4 @@
+
 package service.impl;
 
 import dto.ComputerDTO;
@@ -5,7 +6,9 @@ import dto.ProductDTO;
 import dto.SmartphoneDTO;
 import exception.InvalidProductException;
 import exception.ProductAlreadyExistsException;
+import exception.ProductNotFoundException;
 import lombok.RequiredArgsConstructor;
+import mapper.ProductMapper;
 import model.Computer;
 import model.Electronics;
 import model.Product;
@@ -24,7 +27,7 @@ public class ProductServiceImpl implements ProductService {
     public List<ProductDTO> getAllProducts() {
         return productRepository.findAll()
             .stream()
-            .map(this::mapToProductDTO)
+            .map(ProductMapper::toProductDTO)
             .toList();
     }
 
@@ -41,7 +44,7 @@ public class ProductServiceImpl implements ProductService {
 
         saveProduct(electronics);
 
-        return mapToProductDTO(electronics);
+        return ProductMapper.toProductDTO(electronics);
     }
 
     @Override
@@ -60,7 +63,7 @@ public class ProductServiceImpl implements ProductService {
 
         saveProduct(computer);
 
-        return mapToComputerDTO(computer);
+        return ProductMapper.toComputerDTO(computer);
     }
 
     @Override
@@ -79,7 +82,7 @@ public class ProductServiceImpl implements ProductService {
 
         saveProduct(smartphone);
 
-        return mapToSmartphoneDTO(smartphone);
+        return ProductMapper.toSmartphoneDTO(smartphone);
     }
 
     private void saveProduct(Product product) {
@@ -131,39 +134,5 @@ public class ProductServiceImpl implements ProductService {
             .price(dto.getPrice())
             .quantity(dto.getQuantity())
             .build());
-    }
-
-    private ProductDTO mapToProductDTO(Product product) {
-        return ProductDTO.builder()
-            .id(product.getId())
-            .name(product.getName())
-            .price(product.getPrice())
-            .quantity(product.getQuantity())
-            .build();
-    }
-
-    private ComputerDTO mapToComputerDTO(Computer computer) {
-        return ComputerDTO.builder()
-            .id(computer.getId())
-            .name(computer.getName())
-            .price(computer.getPrice())
-            .quantity(computer.getQuantity())
-            .processor(computer.getProcessor())
-            .ram(computer.getRam())
-            .storage(computer.getStorage())
-            .build();
-    }
-
-    private SmartphoneDTO mapToSmartphoneDTO(Smartphone smartphone) {
-        return SmartphoneDTO.builder()
-            .id(smartphone.getId())
-            .name(smartphone.getName())
-            .price(smartphone.getPrice())
-            .quantity(smartphone.getQuantity())
-            .color(smartphone.getColor())
-            .batteryCapacity(smartphone.getBatteryCapacity())
-            .storage(smartphone.getStorage())
-            .accessories(smartphone.getAccessories())
-            .build();
     }
 }

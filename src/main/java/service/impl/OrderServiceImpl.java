@@ -1,9 +1,13 @@
 package service.impl;
 
-import dto.CartItemDTO;
 import dto.OrderDTO;
-import exception.*;
+import exception.CustomerNotFoundException;
+import exception.EmptyCartException;
+import exception.InsufficientStockException;
+import exception.OrderProcessingException;
+import exception.ProductNotFoundException;
 import lombok.RequiredArgsConstructor;
+import mapper.OrderMapper;
 import model.Cart;
 import model.CartItem;
 import model.Customer;
@@ -58,7 +62,7 @@ public class OrderServiceImpl implements OrderService {
             cart.clearCart();
             cartRepository.save(cart);
 
-            return mapToDTO(order);
+            return OrderMapper.toDTO(order);
 
         } catch (RuntimeException e) {
             rollbackStock(productsToUpdate, oldQuantities, e);
@@ -146,27 +150,4 @@ public class OrderServiceImpl implements OrderService {
         }
     }
 
-    private OrderDTO mapToDTO(Order order) {
-        List<CartItemDTO> items = order.getItems()
-            .stream()
-            .map(item -> CartItemDTO.builder()
-                .productId(item.getProduct().getId())
-                .productName(item.getProduct().getName())
-                .quantity(item.getQuantity())
-                .unitPrice(item.getProduct().getPrice())
-                .totalPrice(item.getTotalPrice())
-                .build())
-            .toList();
-
-        Customer customer = order.getCustomer();
-
-        return OrderDTO.builder()
-            .id(order.getId())
-            .customerId(customer.getId())
-            .customerName(customer.getFirstName() + " " + customer.getLastName())
-            .items(items)
-            .totalPrice(order.getTotalPrice())
-            .orderDate(order.getOrderDate())
-            .build();
-    }
 }
