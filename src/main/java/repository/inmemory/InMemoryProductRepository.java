@@ -1,8 +1,10 @@
 package repository.inmemory;
 
-import exception.ProductAlreadyExistsException;
 import model.Product;
 import repository.ProductRepository;
+
+import java.util.List;
+import java.util.Optional;
 
 public class InMemoryProductRepository
     extends InMemoryRepository<Product>
@@ -13,15 +15,38 @@ public class InMemoryProductRepository
     }
 
     @Override
-    public void save(Product product) {
+    public synchronized void save(Product product) {
+        super.save(product);
+    }
+
+    @Override
+    public synchronized void update(int id, Product product) {
         if (product == null) {
             throw new IllegalArgumentException("Product cannot be null.");
         }
 
-        if (existsById(product.getId())) {
-            throw new ProductAlreadyExistsException();
-        }
+        Product existingProduct = findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Product not found."));
 
-        super.save(product);
+        existingProduct.setName(product.getName());
+        existingProduct.setPrice(product.getPrice());
+        existingProduct.setQuantity(product.getQuantity());
+    }
+
+    @Override
+    public synchronized List<Product> findAll() {
+        return List.copyOf(entities);
+    }
+
+    @Override
+    public synchronized Optional<Product> findById(int id) {
+        return entities.stream()
+            .filter(product -> product.getId() == id)
+            .findFirst();
+    }
+
+    @Override
+    public synchronized boolean existsById(int id) {
+        return super.existsById(id);
     }
 }

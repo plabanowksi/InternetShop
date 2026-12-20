@@ -1,7 +1,6 @@
 package service.impl;
 
 import dto.CartDTO;
-import exception.ProductNotFoundException;
 import lombok.RequiredArgsConstructor;
 import mapper.CartMapper;
 import model.Cart;
@@ -17,43 +16,56 @@ public class CartServiceImpl implements CartService {
     private final ProductRepository productRepository;
 
     @Override
-    public CartDTO getCart() {
-        return CartMapper.toDTO(getOrCreateCart());
+    public CartDTO getCart(int customerId) {
+        Cart cart = getOrCreateCart(customerId);
+        return CartMapper.toDTO(cart);
     }
 
     @Override
-    public CartDTO addProduct(int productId, int quantity) {
+    public CartDTO addProduct(int customerId, int productId, int quantity) {
         Product product = productRepository.findById(productId)
-            .orElseThrow(ProductNotFoundException::new);
+            .orElseThrow();
 
-        Cart cart = getOrCreateCart();
-        cart.addProduct(product, quantity);
-        cartRepository.save(cart);
+        Cart cart = getOrCreateCart(customerId);
 
-        return CartMapper.toDTO(cart);
-    }
+        synchronized (cart) {
+            cart.addProduct(product, quantity);
+        }
 
-    @Override
-    public CartDTO removeProduct(int productId) {
-        Cart cart = getOrCreateCart();
-        cart.removeProduct(productId);
-        cartRepository.save(cart);
+        cartRepository.save(customerId, cart);
 
         return CartMapper.toDTO(cart);
     }
 
     @Override
-    public void clearCart() {
-        Cart cart = getOrCreateCart();
-        cart.clearCart();
-        cartRepository.save(cart);
+    public CartDTO removeProduct(int customerId, int productId) {
+        Cart cart = getOrCreateCart(customerId);
+
+        synchronized (cart) {
+            cart.removeProduct(productId);
+        }
+
+        cartRepository.save(customerId, cart);
+
+        return CartMapper.toDTO(cart);
     }
 
-    private Cart getOrCreateCart() {
-        return cartRepository.findCart()
+    @Override
+    public void clearCart(int customerId) {
+        Cart cart = getOrCreateCart(customerId);
+
+        synchronized (cart) {
+            cart.clearCart();
+        }
+
+        cartRepository.save(customerId, cart);
+    }
+
+    private Cart getOrCreateCart(int customerId) {
+        return cartRepository.findCart(customerId)
             .orElseGet(() -> {
                 Cart cart = Cart.create();
-                cartRepository.save(cart);
+                cartRepository.save(customerId, cart);
                 return cart;
             });
     }
