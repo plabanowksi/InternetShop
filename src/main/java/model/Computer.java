@@ -24,10 +24,4 @@ public class Computer extends Product {
         this.ram = ram;
         this.storage = storage;
     }
-
-    public void configureComputer(String processor, int ram, int storage) {
-        this.processor = processor;
-        this.ram = ram;
-        this.storage = storage;
-    }
 }
