@@ -17,7 +17,11 @@ public class StoreCLI {
     private final OrderService orderService;
     private final Scanner scanner = new Scanner(System.in);
 
-    public StoreCLI(ProductService productService, CartService cartService, OrderService orderService) {
+    public StoreCLI(
+        ProductService productService,
+        CartService cartService,
+        OrderService orderService
+    ) {
         this.productService = productService;
         this.cartService = cartService;
         this.orderService = orderService;
@@ -86,14 +90,18 @@ public class StoreCLI {
         System.out.print("Enter quantity: ");
         int quantity = readInt();
 
-        CartDTO cart = cartService.addProduct(productId, quantity);
+        CartDTO cart = cartService.addProduct(
+            CUSTOMER_ID,
+            productId,
+            quantity
+        );
 
         System.out.println("Product added to cart.");
         System.out.println("Cart total: " + cart.getTotalPrice());
     }
 
     private void displayCart() {
-        CartDTO cart = cartService.getCart();
+        CartDTO cart = cartService.getCart(CUSTOMER_ID);
 
         if (cart.isEmpty()) {
             System.out.println("Your cart is empty.");
@@ -112,7 +120,7 @@ public class StoreCLI {
     }
 
     private void removeProductFromCart() {
-        CartDTO cart = cartService.getCart();
+        CartDTO cart = cartService.getCart(CUSTOMER_ID);
 
         if (cart.isEmpty()) {
             System.out.println("Cart is empty. There are no products to remove.");
@@ -122,13 +130,13 @@ public class StoreCLI {
         System.out.print("Enter product ID: ");
         int productId = readInt();
 
-        cartService.removeProduct(productId);
+        cartService.removeProduct(CUSTOMER_ID, productId);
 
         System.out.println("Product removed from cart.");
     }
 
     private void placeOrder() {
-        CartDTO cart = cartService.getCart();
+        CartDTO cart = cartService.getCart(CUSTOMER_ID);
 
         if (cart.isEmpty()) {
             System.out.println("Cart is empty.");
@@ -143,7 +151,7 @@ public class StoreCLI {
     }
 
     private void clearCart() {
-        CartDTO cart = cartService.getCart();
+        CartDTO cart = cartService.getCart(CUSTOMER_ID);
 
         if (cart.isEmpty()) {
             System.out.println("Cart is already empty.");
@@ -154,7 +162,7 @@ public class StoreCLI {
         String confirmation = scanner.nextLine();
 
         if (confirmation.equalsIgnoreCase("yes")) {
-            cartService.clearCart();
+            cartService.clearCart(CUSTOMER_ID);
             System.out.println("Cart cleared.");
         }
     }

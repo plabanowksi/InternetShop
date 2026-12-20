@@ -36,16 +36,22 @@ public class OrderServiceImpl implements OrderService {
     private final InvoiceService invoiceService;
 
     @Override
-    public OrderDTO createOrder(int customerId) {
+    public synchronized OrderDTO createOrder(int customerId) {
         Customer customer = customerRepository.findById(customerId)
             .orElseThrow(CustomerNotFoundException::new);
 
-        Cart cart = cartRepository.findCart()
+        Cart cart = cartRepository.findCart(customerId)
             .orElseThrow(EmptyCartException::new);
 
-        validateOrder(cart);
+        if (cart.isEmpty()) {
+            throw new EmptyCartException();
+        }
 
-        List<CartItem> cartItems = new ArrayList<>(cart.getItems());
+        List<CartItem> cartItems;
+
+        synchronized (cart) {
+            cartItems = new ArrayList<>(cart.getItems());
+        }
 
         Map<Integer, Product> productsToUpdate = new LinkedHashMap<>();
         Map<Integer, Integer> oldQuantities = new LinkedHashMap<>();
@@ -66,8 +72,11 @@ public class OrderServiceImpl implements OrderService {
             invoiceService.createInvoice(order.getId());
             invoiceCreated = true;
 
-            cart.clearCart();
-            cartRepository.save(cart);
+            synchronized (cart) {
+                cart.clearCart();
+            }
+
+            cartRepository.save(customerId, cart);
 
             return OrderMapper.toDTO(order);
 
@@ -90,14 +99,20 @@ public class OrderServiceImpl implements OrderService {
                 }
             }
 
-            if (cart.isEmpty()) {
-                try {
-                    for (CartItem item : cartItems) {
-                        cart.addProduct(item.getProduct(), item.getQuantity());
+            synchronized (cart) {
+                if (cart.isEmpty()) {
+                    try {
+                        for (CartItem item : cartItems) {
+                            cart.addProduct(
+                                item.getProduct(),
+                                item.getQuantity()
+                            );
+                        }
+
+                        cartRepository.save(customerId, cart);
+                    } catch (RuntimeException rollbackException) {
+                        e.addSuppressed(rollbackException);
                     }
-                    cartRepository.save(cart);
-                } catch (RuntimeException rollbackException) {
-                    e.addSuppressed(rollbackException);
                 }
             }
 
@@ -106,12 +121,6 @@ public class OrderServiceImpl implements OrderService {
             }
 
             throw new OrderProcessingException(e);
-        }
-    }
-
-    private void validateOrder(Cart cart) {
-        if (cart.isEmpty()) {
-            throw new EmptyCartException();
         }
     }
 
@@ -164,5 +173,4 @@ public class OrderServiceImpl implements OrderService {
             }
         }
     }
-
 }
