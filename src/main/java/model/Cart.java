@@ -5,6 +5,7 @@ import exception.InsufficientStockException;
 import exception.ProductNotFoundInCartException;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,43 +16,30 @@ public class Cart {
     private final List<CartItem> items = new ArrayList<>();
 
     public void addProduct(Product product, int quantity) {
-        if (product == null) {
-            throw new InvalidCartItemException(
-                "Product cannot be null"
-            );
+        if (product == null || quantity <= 0) {
+            throw new InvalidCartItemException();
         }
 
-        if (quantity <= 0) {
-            throw new InvalidCartItemException(
-                "Quantity must be positive"
-            );
-        }
-
-        if (quantity > product.getQuantity()) {
-            throw new InsufficientStockException(
-                "Not enough products in stock"
-            );
-        }
-
-        items.stream()
+        CartItem existingItem = items.stream()
             .filter(item -> item.getProduct().getId() == product.getId())
             .findFirst()
-            .ifPresentOrElse(
-                item -> {
-                    int newQuantity = Math.addExact(
-                        item.getQuantity(), quantity
-                    );
+            .orElse(null);
 
-                    if (newQuantity > product.getQuantity()) {
-                        throw new InsufficientStockException(
-                            "Not enough products in stock"
-                        );
-                    }
+        int newQuantity = quantity;
 
-                    item.increaseQuantity(quantity);
-                },
-                () -> items.add(CartItem.of(product, quantity))
-            );
+        if (existingItem != null) {
+            newQuantity = Math.addExact(existingItem.getQuantity(), quantity);
+        }
+
+        if (newQuantity > product.getQuantity()) {
+            throw new InsufficientStockException();
+        }
+
+        if (existingItem != null) {
+            existingItem.increaseQuantity(quantity);
+        } else {
+            items.add(CartItem.of(product, quantity));
+        }
     }
 
     public void removeProduct(int productId) {
@@ -60,9 +48,7 @@ public class Cart {
         );
 
         if (!removed) {
-            throw new ProductNotFoundInCartException(
-                "Product with ID " + productId + " not found in cart"
-            );
+            throw new ProductNotFoundInCartException();
         }
     }
 
@@ -78,22 +64,5 @@ public class Cart {
 
     public boolean isEmpty() {
         return items.isEmpty();
-    }
-
-    public void displayCart() {
-        if (items.isEmpty()) {
-            System.out.println("Your cart is empty.");
-            return;
-        }
-
-        items.forEach(item -> {
-            System.out.println("Product: " + item.getProduct().getName());
-            System.out.println("Quantity: " + item.getQuantity());
-            System.out.println("Price: " + item.getProduct().getPrice());
-            System.out.println("Total: " + item.getTotalPrice());
-            System.out.println("-------------------------------");
-        });
-
-        System.out.println("CART TOTAL: " + getTotalPrice());
     }
 }

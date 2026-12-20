@@ -3,6 +3,7 @@ package model;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.ToString;
+
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,21 +25,5 @@ public class Smartphone extends Product {
         this.batteryCapacity = batteryCapacity;
         this.storage = storage;
         this.accessories = new ArrayList<>();
-    }
-
-    public void selectColor(String color) {
-        this.color = color;
-    }
-
-    public void selectBatteryCapacity(int batteryCapacity) {
-        this.batteryCapacity = batteryCapacity;
-    }
-
-    public void addAccessory(String accessory) {
-        accessories.add(accessory);
-    }
-
-    public void removeAccessory(String accessory) {
-        accessories.remove(accessory);
     }
 }
