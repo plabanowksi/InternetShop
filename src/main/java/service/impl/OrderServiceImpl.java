@@ -11,6 +11,7 @@ import mapper.OrderMapper;
 import model.Cart;
 import model.CartItem;
 import model.Customer;
+import enums.DiscountCode;
 import model.Order;
 import model.Product;
 import repository.CartRepository;
@@ -22,8 +23,10 @@ import service.OrderService;
 import util.IdGenerator;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 @RequiredArgsConstructor
@@ -36,7 +39,10 @@ public class OrderServiceImpl implements OrderService {
     private final InvoiceService invoiceService;
 
     @Override
-    public synchronized OrderDTO createOrder(int customerId) {
+    public synchronized OrderDTO createOrder(
+        int customerId,
+        String discountCode
+    ) {
         Customer customer = customerRepository.findById(customerId)
             .orElseThrow(CustomerNotFoundException::new);
 
@@ -46,6 +52,8 @@ public class OrderServiceImpl implements OrderService {
         if (cart.isEmpty()) {
             throw new EmptyCartException();
         }
+
+        DiscountCode discount = resolveDiscountCode(discountCode);
 
         List<CartItem> cartItems;
 
@@ -58,7 +66,12 @@ public class OrderServiceImpl implements OrderService {
 
         validateStock(cartItems, productsToUpdate, oldQuantities);
 
-        Order order = new Order(IdGenerator.nextOrderId(), customer, cart);
+        Order order = new Order(
+            IdGenerator.nextOrderId(),
+            customer,
+            cart,
+            discount
+        );
 
         boolean orderSaved = false;
         boolean invoiceCreated = false;
@@ -122,6 +135,21 @@ public class OrderServiceImpl implements OrderService {
 
             throw new OrderProcessingException(e);
         }
+    }
+
+    private DiscountCode resolveDiscountCode(String code) {
+        if (code == null || code.isBlank()) {
+            return null;
+        }
+
+        String normalizedCode = code.trim().toLowerCase(Locale.ROOT);
+
+        return Arrays.stream(DiscountCode.values())
+            .filter(discount -> discount.name()
+                .toLowerCase(Locale.ROOT)
+                .equals(normalizedCode))
+            .findFirst()
+            .orElse(null);
     }
 
     private void validateStock(

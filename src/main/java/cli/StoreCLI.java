@@ -143,13 +143,20 @@ public class StoreCLI {
             return;
         }
 
-        OrderDTO order = orderService.createOrder(CUSTOMER_ID);
+        System.out.print("Enter discount code (or press Enter to skip): ");
+        String discountCode = scanner.nextLine();
+
+        OrderDTO order = orderService.createOrder(
+            CUSTOMER_ID,
+            discountCode
+        );
 
         System.out.println("Order placed successfully.");
         System.out.println("Order ID: " + order.getId());
+        System.out.println("Original price: " + order.getOriginalPrice());
+        System.out.println("Discount: " + order.getDiscountAmount());
         System.out.println("Total price: " + order.getTotalPrice());
     }
-
     private void clearCart() {
         CartDTO cart = cartService.getCart(CUSTOMER_ID);
 

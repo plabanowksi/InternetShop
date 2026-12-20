@@ -15,6 +15,9 @@ public class Invoice {
     private final String customerName;
     private final String customerEmail;
     private final List<InvoiceItem> items;
+    private final BigDecimal originalPrice;
+    private final String discountCode;
+    private final BigDecimal discountAmount;
     private final BigDecimal totalPrice;
     private final LocalDateTime issueDate;
 
@@ -24,6 +27,9 @@ public class Invoice {
         String customerName,
         String customerEmail,
         List<InvoiceItem> items,
+        BigDecimal originalPrice,
+        String discountCode,
+        BigDecimal discountAmount,
         BigDecimal totalPrice
     ) {
         this.id = id;
@@ -32,6 +38,9 @@ public class Invoice {
         this.customerName = customerName;
         this.customerEmail = customerEmail;
         this.items = List.copyOf(items);
+        this.originalPrice = originalPrice;
+        this.discountCode = discountCode;
+        this.discountAmount = discountAmount;
         this.totalPrice = totalPrice;
         this.issueDate = LocalDateTime.now();
     }

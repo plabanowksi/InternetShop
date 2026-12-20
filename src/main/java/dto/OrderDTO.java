@@ -12,8 +12,10 @@ import java.util.List;
 public class OrderDTO {
     int id;
     int customerId;
-    String customerName;
     List<CartItemDTO> items;
+    BigDecimal originalPrice;
+    String discountCode;
+    BigDecimal discountAmount;
     BigDecimal totalPrice;
     LocalDateTime orderDate;
 }
