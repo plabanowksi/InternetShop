@@ -1,11 +1,7 @@
 package exception;
 
 public class OrderProcessingException extends RuntimeException {
-    public OrderProcessingException(String message) {
-        super(message);
-    }
-
-    public OrderProcessingException(String message, Throwable cause) {
-        super(message, cause);
+    public OrderProcessingException(Throwable cause) {
+        super("An error occurred while processing the order.", cause);
     }
 }

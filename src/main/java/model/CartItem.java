@@ -14,16 +14,8 @@ public class CartItem {
     private int quantity;
 
     public static CartItem of(Product product, int quantity) {
-        if (product == null) {
-            throw new InvalidCartItemException(
-                "Product cannot be null"
-            );
-        }
-
-        if (quantity <= 0) {
-            throw new InvalidCartItemException(
-                "Quantity must be positive"
-            );
+        if (product == null || quantity <= 0) {
+            throw new InvalidCartItemException();
         }
 
         return new CartItem(product, quantity);
@@ -31,9 +23,7 @@ public class CartItem {
 
     public void increaseQuantity(int quantity) {
         if (quantity <= 0) {
-            throw new InvalidCartItemException(
-                "Quantity must be positive"
-            );
+            throw new InvalidCartItemException();
         }
 
         this.quantity = Math.addExact(this.quantity, quantity);
