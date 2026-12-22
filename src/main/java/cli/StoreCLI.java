@@ -10,11 +10,6 @@ import service.ProductService;
 import java.util.List;
 import java.util.Scanner;
 
-/**
- * Provides a command-line interface for interacting with the online store.
- * Allows customers to browse products, manage their shopping cart,
- * place orders and apply discount codes.
- */
 public class StoreCLI {
 
     private static final int CUSTOMER_ID = 1;
@@ -23,13 +18,6 @@ public class StoreCLI {
     private final OrderService orderService;
     private final Scanner scanner = new Scanner(System.in);
 
-    /**
-     * Creates the command-line interface with the required services.
-     *
-     * @param productService service responsible for product operations
-     * @param cartService    service responsible for shopping cart operations
-     * @param orderService   service responsible for order processing
-     */
     public StoreCLI(
         ProductService productService,
         CartService cartService,
@@ -40,11 +28,6 @@ public class StoreCLI {
         this.orderService = orderService;
     }
 
-    /**
-     * Starts the command-line application and displays the main menu.
-     * Continues running until the customer selects the exit option.
-     * Handles runtime exceptions and displays their messages.
-     */
     public void start() {
         boolean running = true;
 
@@ -164,12 +147,27 @@ public class StoreCLI {
         System.out.print("Enter discount code (or press Enter to skip): ");
         String discountCode = scanner.nextLine();
 
-        OrderDTO order = orderService.createOrder(
-            CUSTOMER_ID,
-            discountCode
-        );
+        System.out.println("Order is being processed...");
 
-        System.out.println("Order placed successfully.");
+        orderService.createOrderAsync(CUSTOMER_ID, discountCode)
+            .whenComplete((order, exception) -> {
+                if (exception != null) {
+                    Throwable cause = exception;
+
+                    while (cause.getCause() != null) {
+                        cause = cause.getCause();
+                    }
+
+                    System.out.println("Order processing failed: " + cause.getMessage());
+                    return;
+                }
+
+                displayOrderResult(order);
+            });
+    }
+
+    private void displayOrderResult(OrderDTO order) {
+        System.out.println("\nOrder placed successfully.");
         System.out.println("Order ID: " + order.getId());
         System.out.println("Original price: " + order.getOriginalPrice());
         System.out.println("Discount: " + order.getDiscountAmount());
