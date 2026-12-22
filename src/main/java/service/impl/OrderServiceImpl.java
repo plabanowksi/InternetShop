@@ -1,6 +1,7 @@
 package service.impl;
 
 import dto.OrderDTO;
+import enums.DiscountCode;
 import exception.CustomerNotFoundException;
 import exception.EmptyCartException;
 import exception.InsufficientStockException;
@@ -11,7 +12,6 @@ import mapper.OrderMapper;
 import model.Cart;
 import model.CartItem;
 import model.Customer;
-import enums.DiscountCode;
 import model.Order;
 import model.Product;
 import repository.CartRepository;
@@ -28,6 +28,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
 
 /**
  * Implements order processing operations.
@@ -43,11 +45,13 @@ public class OrderServiceImpl implements OrderService {
     private final CartRepository cartRepository;
     private final ProductRepository productRepository;
     private final InvoiceService invoiceService;
+    private final ExecutorService orderExecutor;
 
     /**
      * Creates an order for the specified customer based on their cart.
-     * Validates available stock, applies a discount if a valid code
-     * is provided, updates product quantities and generates an invoice.
+     * Locks the cart for the duration of the entire operation to prevent
+     * concurrent modifications. Validates available stock, applies a
+     * discount, updates product quantities and generates an invoice.
      * If processing fails, attempts to restore the previous state.
      *
      * @param customerId   unique identifier of the customer
@@ -65,80 +69,69 @@ public class OrderServiceImpl implements OrderService {
      *                                    order processing
      */
     @Override
-    public synchronized OrderDTO createOrder(
-        int customerId,
-        String discountCode
-    ) {
+    public OrderDTO createOrder(int customerId, String discountCode) {
         Customer customer = customerRepository.findById(customerId)
             .orElseThrow(CustomerNotFoundException::new);
 
         Cart cart = cartRepository.findCart(customerId)
             .orElseThrow(EmptyCartException::new);
 
-        if (cart.isEmpty()) {
-            throw new EmptyCartException();
-        }
-
-        DiscountCode discount = resolveDiscountCode(discountCode);
-
-        List<CartItem> cartItems;
-
         synchronized (cart) {
-            cartItems = new ArrayList<>(cart.getItems());
-        }
+            if (cart.isEmpty()) {
+                throw new EmptyCartException();
+            }
 
-        Map<Integer, Product> productsToUpdate = new LinkedHashMap<>();
-        Map<Integer, Integer> oldQuantities = new LinkedHashMap<>();
+            DiscountCode discount = resolveDiscountCode(discountCode);
+            List<CartItem> cartItems = new ArrayList<>(cart.getItems());
 
-        validateStock(cartItems, productsToUpdate, oldQuantities);
+            Map<Integer, Product> productsToUpdate = new LinkedHashMap<>();
+            Map<Integer, Integer> oldQuantities = new LinkedHashMap<>();
 
-        Order order = new Order(
-            IdGenerator.nextOrderId(),
-            customer,
-            cart,
-            discount
-        );
+            validateStock(cartItems, productsToUpdate, oldQuantities);
 
-        boolean orderSaved = false;
-        boolean invoiceCreated = false;
+            Order order = new Order(
+                IdGenerator.nextOrderId(),
+                customer,
+                cart,
+                discount
+            );
 
-        try {
-            updateStock(cartItems, productsToUpdate);
+            boolean orderSaved = false;
+            boolean invoiceCreated = false;
 
-            orderRepository.save(order);
-            orderSaved = true;
+            try {
+                updateStock(cartItems, productsToUpdate);
 
-            invoiceService.createInvoice(order.getId());
-            invoiceCreated = true;
+                orderRepository.save(order);
+                orderSaved = true;
 
-            synchronized (cart) {
+                invoiceService.createInvoice(order.getId());
+                invoiceCreated = true;
+
                 cart.clearCart();
-            }
+                cartRepository.save(customerId, cart);
 
-            cartRepository.save(customerId, cart);
+                return OrderMapper.toDTO(order);
 
-            return OrderMapper.toDTO(order);
-
-        } catch (RuntimeException e) {
-            if (invoiceCreated) {
-                try {
-                    invoiceService.deleteInvoiceByOrderId(order.getId());
-                } catch (RuntimeException rollbackException) {
-                    e.addSuppressed(rollbackException);
+            } catch (RuntimeException e) {
+                if (invoiceCreated) {
+                    try {
+                        invoiceService.deleteInvoiceByOrderId(order.getId());
+                    } catch (RuntimeException rollbackException) {
+                        e.addSuppressed(rollbackException);
+                    }
                 }
-            }
 
-            rollbackStock(productsToUpdate, oldQuantities, e);
+                rollbackStock(productsToUpdate, oldQuantities, e);
 
-            if (orderSaved) {
-                try {
-                    orderRepository.delete(order);
-                } catch (RuntimeException rollbackException) {
-                    e.addSuppressed(rollbackException);
+                if (orderSaved) {
+                    try {
+                        orderRepository.delete(order);
+                    } catch (RuntimeException rollbackException) {
+                        e.addSuppressed(rollbackException);
+                    }
                 }
-            }
 
-            synchronized (cart) {
                 if (cart.isEmpty()) {
                     try {
                         for (CartItem item : cartItems) {
@@ -153,14 +146,34 @@ public class OrderServiceImpl implements OrderService {
                         e.addSuppressed(rollbackException);
                     }
                 }
-            }
 
-            if (e instanceof OrderProcessingException exception) {
-                throw exception;
-            }
+                if (e instanceof OrderProcessingException exception) {
+                    throw exception;
+                }
 
-            throw new OrderProcessingException(e);
+                throw new OrderProcessingException(e);
+            }
         }
+    }
+
+    /**
+     * Submits order processing to the configured executor
+     * and returns immediately without waiting for completion.
+     *
+     * @param customerId   unique identifier of the customer
+     * @param discountCode discount code entered by the customer;
+     *                     may be null or blank
+     * @return future containing the created order DTO or an exception
+     */
+    @Override
+    public CompletableFuture<OrderDTO> createOrderAsync(
+        int customerId,
+        String discountCode
+    ) {
+        return CompletableFuture.supplyAsync(
+            () -> createOrder(customerId, discountCode),
+            orderExecutor
+        );
     }
 
     /**
@@ -179,7 +192,7 @@ public class OrderServiceImpl implements OrderService {
         String normalizedCode = code.trim().toLowerCase(Locale.ROOT);
 
         return Arrays.stream(DiscountCode.values())
-            .filter(discount -> discount.name()
+            .filter(discount -> discount.getCode()
                 .toLowerCase(Locale.ROOT)
                 .equals(normalizedCode))
             .findFirst()
@@ -246,9 +259,6 @@ public class OrderServiceImpl implements OrderService {
      *                          quantities were modified
      * @param oldQuantities     map containing original stock quantities
      * @param originalException exception that caused the rollback
-     * @throws RuntimeException rollback failures are attached
-     *                          to the original exception as suppressed
-     *                          exceptions
      */
     private void rollbackStock(
         Map<Integer, Product> productsToUpdate,
