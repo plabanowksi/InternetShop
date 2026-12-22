@@ -10,13 +10,26 @@ import service.ProductService;
 import java.util.List;
 import java.util.Scanner;
 
+/**
+ * Provides a command-line interface for interacting with the online store.
+ * Allows customers to browse products, manage their shopping cart,
+ * place orders and apply discount codes.
+ */
 public class StoreCLI {
+
     private static final int CUSTOMER_ID = 1;
     private final ProductService productService;
     private final CartService cartService;
     private final OrderService orderService;
     private final Scanner scanner = new Scanner(System.in);
 
+    /**
+     * Creates the command-line interface with the required services.
+     *
+     * @param productService service responsible for product operations
+     * @param cartService    service responsible for shopping cart operations
+     * @param orderService   service responsible for order processing
+     */
     public StoreCLI(
         ProductService productService,
         CartService cartService,
@@ -27,6 +40,11 @@ public class StoreCLI {
         this.orderService = orderService;
     }
 
+    /**
+     * Starts the command-line application and displays the main menu.
+     * Continues running until the customer selects the exit option.
+     * Handles runtime exceptions and displays their messages.
+     */
     public void start() {
         boolean running = true;
 
@@ -157,6 +175,7 @@ public class StoreCLI {
         System.out.println("Discount: " + order.getDiscountAmount());
         System.out.println("Total price: " + order.getTotalPrice());
     }
+
     private void clearCart() {
         CartDTO cart = cartService.getCart(CUSTOMER_ID);
 
