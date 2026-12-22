@@ -30,15 +30,17 @@ public class CartServiceImpl implements CartService {
     @Override
     public CartDTO getCart(int customerId) {
         Cart cart = getOrCreateCart(customerId);
-        return CartMapper.toDTO(cart);
+        synchronized (cart) {
+            return CartMapper.toDTO(cart);
+        }
     }
 
     /**
      * Adds a specified quantity of a product to the customer's cart.
      *
      * @param customerId unique identifier of the customer
-     * @param productId  unique identifier of the product
-     * @param quantity   quantity of the product to add
+     * @param productId unique identifier of the product
+     * @param quantity quantity of the product to add
      * @return DTO representing the updated shopping cart
      * @throws java.util.NoSuchElementException if the product does not exist
      */
@@ -51,18 +53,17 @@ public class CartServiceImpl implements CartService {
 
         synchronized (cart) {
             cart.addProduct(product, quantity);
+            cartRepository.save(customerId, cart);
+
+            return CartMapper.toDTO(cart);
         }
-
-        cartRepository.save(customerId, cart);
-
-        return CartMapper.toDTO(cart);
     }
 
     /**
      * Removes a product completely from the customer's cart.
      *
      * @param customerId unique identifier of the customer
-     * @param productId  unique identifier of the product to remove
+     * @param productId unique identifier of the product to remove
      * @return DTO representing the updated shopping cart
      */
     @Override
@@ -71,11 +72,10 @@ public class CartServiceImpl implements CartService {
 
         synchronized (cart) {
             cart.removeProduct(productId);
+            cartRepository.save(customerId, cart);
+
+            return CartMapper.toDTO(cart);
         }
-
-        cartRepository.save(customerId, cart);
-
-        return CartMapper.toDTO(cart);
     }
 
     /**
@@ -89,9 +89,8 @@ public class CartServiceImpl implements CartService {
 
         synchronized (cart) {
             cart.clearCart();
+            cartRepository.save(customerId, cart);
         }
-
-        cartRepository.save(customerId, cart);
     }
 
     /**
