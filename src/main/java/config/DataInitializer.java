@@ -6,17 +6,33 @@ import dto.ProductDTO;
 import dto.SmartphoneDTO;
 import service.CustomerService;
 import service.ProductService;
+
 import java.math.BigDecimal;
 
+/**
+ * Initializes the online store with sample products and customer data.
+ * Uses application services to create and store the initial data.
+ */
 public class DataInitializer {
+
     private final ProductService productService;
     private final CustomerService customerService;
 
+    /**
+     * Creates a data initializer with the required services.
+     *
+     * @param productService  service responsible for product creation
+     * @param customerService service responsible for customer creation
+     */
     public DataInitializer(ProductService productService, CustomerService customerService) {
         this.productService = productService;
         this.customerService = customerService;
     }
 
+    /**
+     * Initializes the store by creating sample products
+     * and a sample customer.
+     */
     public void initialize() {
         initializeProducts();
         initializeCustomer();

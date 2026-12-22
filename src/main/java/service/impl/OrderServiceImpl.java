@@ -29,6 +29,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+/**
+ * Implements order processing operations.
+ * Handles customer and cart validation, stock verification,
+ * discount code resolution, order creation, invoice generation
+ * and rollback in case of processing failure.
+ */
 @RequiredArgsConstructor
 public class OrderServiceImpl implements OrderService {
 
@@ -38,6 +44,26 @@ public class OrderServiceImpl implements OrderService {
     private final ProductRepository productRepository;
     private final InvoiceService invoiceService;
 
+    /**
+     * Creates an order for the specified customer based on their cart.
+     * Validates available stock, applies a discount if a valid code
+     * is provided, updates product quantities and generates an invoice.
+     * If processing fails, attempts to restore the previous state.
+     *
+     * @param customerId   unique identifier of the customer
+     * @param discountCode discount code entered by the customer;
+     *                     may be null or blank
+     * @return DTO representing the created order
+     * @throws CustomerNotFoundException  if the customer does not exist
+     * @throws EmptyCartException         if the customer has no cart
+     *                                    or the cart is empty
+     * @throws ProductNotFoundException   if a product from the cart
+     *                                    no longer exists
+     * @throws InsufficientStockException if there is not enough stock
+     *                                    to fulfill the order
+     * @throws OrderProcessingException   if an error occurs during
+     *                                    order processing
+     */
     @Override
     public synchronized OrderDTO createOrder(
         int customerId,
@@ -137,6 +163,14 @@ public class OrderServiceImpl implements OrderService {
         }
     }
 
+    /**
+     * Resolves a discount code by comparing the provided value
+     * with the available discount codes.
+     *
+     * @param code discount code entered by the customer
+     * @return matching discount code, or null if the code is
+     * null, blank or invalid
+     */
     private DiscountCode resolveDiscountCode(String code) {
         if (code == null || code.isBlank()) {
             return null;
@@ -152,6 +186,18 @@ public class OrderServiceImpl implements OrderService {
             .orElse(null);
     }
 
+    /**
+     * Checks whether sufficient stock is available for every product
+     * in the cart and stores the current product quantities for
+     * potential rollback.
+     *
+     * @param cartItems        items included in the order
+     * @param productsToUpdate map used to store products that
+     *                         will have their stock updated
+     * @param oldQuantities    map used to store original product quantities
+     * @throws ProductNotFoundException   if a product cannot be found
+     * @throws InsufficientStockException if available stock is insufficient
+     */
     private void validateStock(
         List<CartItem> cartItems,
         Map<Integer, Product> productsToUpdate,
@@ -172,6 +218,13 @@ public class OrderServiceImpl implements OrderService {
         }
     }
 
+    /**
+     * Decreases the stock quantity of products included in the order.
+     *
+     * @param cartItems        items included in the order
+     * @param productsToUpdate map containing products whose stock
+     *                         quantities must be updated
+     */
     private void updateStock(
         List<CartItem> cartItems,
         Map<Integer, Product> productsToUpdate
@@ -185,6 +238,18 @@ public class OrderServiceImpl implements OrderService {
         }
     }
 
+    /**
+     * Attempts to restore the original stock quantities after
+     * an order processing failure.
+     *
+     * @param productsToUpdate  map containing products whose stock
+     *                          quantities were modified
+     * @param oldQuantities     map containing original stock quantities
+     * @param originalException exception that caused the rollback
+     * @throws RuntimeException rollback failures are attached
+     *                          to the original exception as suppressed
+     *                          exceptions
+     */
     private void rollbackStock(
         Map<Integer, Product> productsToUpdate,
         Map<Integer, Integer> oldQuantities,
