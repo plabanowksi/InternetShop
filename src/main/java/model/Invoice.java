@@ -3,7 +3,7 @@ package model;
 import lombok.Getter;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 
 @Getter
@@ -19,7 +19,7 @@ public class Invoice {
     private final String discountCode;
     private final BigDecimal discountAmount;
     private final BigDecimal totalPrice;
-    private final LocalDateTime issueDate;
+    private final Instant issueDate;
 
     public Invoice(
         int id,
@@ -42,6 +42,6 @@ public class Invoice {
         this.discountCode = discountCode;
         this.discountAmount = discountAmount;
         this.totalPrice = totalPrice;
-        this.issueDate = LocalDateTime.now();
+        this.issueDate = Instant.now();
     }
 }

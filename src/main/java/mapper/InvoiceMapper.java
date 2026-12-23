@@ -34,7 +34,7 @@ public final class InvoiceMapper {
             order.getOriginalPrice(),
             order.getDiscountCode() == null
                 ? null
-                : order.getDiscountCode().name(),
+                : order.getDiscountCode().getCode(),
             order.getDiscountAmount(),
             order.getTotalPrice()
         );
@@ -60,6 +60,7 @@ public final class InvoiceMapper {
             .issueDate(invoice.getIssueDate())
             .build();
     }
+
     private static InvoiceItemDTO toItemDTO(InvoiceItem item) {
         return InvoiceItemDTO.builder()
             .productId(item.getProductId())

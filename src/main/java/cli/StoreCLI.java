@@ -1,5 +1,6 @@
 package cli;
 
+import config.TimeConfig;
 import dto.CartDTO;
 import dto.OrderDTO;
 import dto.ProductDTO;
@@ -7,6 +8,7 @@ import service.CartService;
 import service.OrderService;
 import service.ProductService;
 
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Scanner;
 
@@ -16,8 +18,10 @@ import java.util.Scanner;
  * place orders and apply discount codes.
  */
 public class StoreCLI {
-
     private static final int CUSTOMER_ID = 1;
+    private static final DateTimeFormatter DATE_FORMATTER =
+        DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss");
+
     private final ProductService productService;
     private final CartService cartService;
     private final OrderService orderService;
@@ -171,6 +175,9 @@ public class StoreCLI {
 
         System.out.println("Order placed successfully.");
         System.out.println("Order ID: " + order.getId());
+        System.out.println("Order date: " + order.getOrderDate()
+            .atZone(TimeConfig.ZONE_ID)
+            .format(DATE_FORMATTER));
         System.out.println("Original price: " + order.getOriginalPrice());
         System.out.println("Discount: " + order.getDiscountAmount());
         System.out.println("Total price: " + order.getTotalPrice());
