@@ -46,6 +46,7 @@ public class OrderServiceImpl implements OrderService {
     private final ProductRepository productRepository;
     private final InvoiceService invoiceService;
     private final ExecutorService orderExecutor;
+    private final Object stockLock = new Object();
 
     /**
      * Creates an order for the specified customer based on their cart.
@@ -87,71 +88,73 @@ public class OrderServiceImpl implements OrderService {
             Map<Integer, Product> productsToUpdate = new LinkedHashMap<>();
             Map<Integer, Integer> oldQuantities = new LinkedHashMap<>();
 
-            validateStock(cartItems, productsToUpdate, oldQuantities);
+            synchronized (stockLock) {
+                validateStock(cartItems, productsToUpdate, oldQuantities);
 
-            Order order = new Order(
-                IdGenerator.nextOrderId(),
-                customer,
-                cart,
-                discount
-            );
+                Order order = new Order(
+                    IdGenerator.nextOrderId(),
+                    customer,
+                    cart,
+                    discount
+                );
 
-            boolean orderSaved = false;
-            boolean invoiceCreated = false;
+                boolean orderSaved = false;
+                boolean invoiceCreated = false;
 
-            try {
-                updateStock(cartItems, productsToUpdate);
+                try {
+                    updateStock(cartItems, productsToUpdate);
 
-                orderRepository.save(order);
-                orderSaved = true;
+                    orderRepository.save(order);
+                    orderSaved = true;
 
-                invoiceService.createInvoice(order.getId());
-                invoiceCreated = true;
+                    invoiceService.createInvoice(order.getId());
+                    invoiceCreated = true;
 
-                cart.clearCart();
-                cartRepository.save(customerId, cart);
+                    cart.clearCart();
+                    cartRepository.save(customerId, cart);
 
-                return OrderMapper.toDTO(order);
+                    return OrderMapper.toDTO(order);
 
-            } catch (RuntimeException e) {
-                if (invoiceCreated) {
-                    try {
-                        invoiceService.deleteInvoiceByOrderId(order.getId());
-                    } catch (RuntimeException rollbackException) {
-                        e.addSuppressed(rollbackException);
-                    }
-                }
-
-                rollbackStock(productsToUpdate, oldQuantities, e);
-
-                if (orderSaved) {
-                    try {
-                        orderRepository.delete(order);
-                    } catch (RuntimeException rollbackException) {
-                        e.addSuppressed(rollbackException);
-                    }
-                }
-
-                if (cart.isEmpty()) {
-                    try {
-                        for (CartItem item : cartItems) {
-                            cart.addProduct(
-                                item.getProduct(),
-                                item.getQuantity()
-                            );
+                } catch (RuntimeException e) {
+                    if (invoiceCreated) {
+                        try {
+                            invoiceService.deleteInvoiceByOrderId(order.getId());
+                        } catch (RuntimeException rollbackException) {
+                            e.addSuppressed(rollbackException);
                         }
-
-                        cartRepository.save(customerId, cart);
-                    } catch (RuntimeException rollbackException) {
-                        e.addSuppressed(rollbackException);
                     }
-                }
 
-                if (e instanceof OrderProcessingException exception) {
-                    throw exception;
-                }
+                    rollbackStock(productsToUpdate, oldQuantities, e);
 
-                throw new OrderProcessingException(e);
+                    if (orderSaved) {
+                        try {
+                            orderRepository.delete(order);
+                        } catch (RuntimeException rollbackException) {
+                            e.addSuppressed(rollbackException);
+                        }
+                    }
+
+                    if (cart.isEmpty()) {
+                        try {
+                            for (CartItem item : cartItems) {
+                                cart.addProduct(
+                                    item.getProduct(),
+                                    item.getQuantity()
+                                );
+                            }
+
+                            cartRepository.save(customerId, cart);
+                        } catch (RuntimeException rollbackException) {
+                            e.addSuppressed(rollbackException);
+                        }
+                    }
+
+                    if (e instanceof OrderProcessingException exception) {
+                        throw exception;
+                    }
+
+                    throw new OrderProcessingException(e);
+                }
             }
         }
     }
