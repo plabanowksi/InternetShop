@@ -18,7 +18,7 @@ public final class OrderMapper {
             .originalPrice(order.getOriginalPrice())
             .discountCode(order.getDiscountCode() == null
                 ? null
-                : order.getDiscountCode().name())
+                : order.getDiscountCode().getCode())
             .discountAmount(order.getDiscountAmount())
             .totalPrice(order.getTotalPrice())
             .orderDate(order.getOrderDate())
