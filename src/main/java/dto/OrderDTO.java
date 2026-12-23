@@ -4,7 +4,7 @@ import lombok.Builder;
 import lombok.Value;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 
 @Value
@@ -17,5 +17,5 @@ public class OrderDTO {
     String discountCode;
     BigDecimal discountAmount;
     BigDecimal totalPrice;
-    LocalDateTime orderDate;
+    Instant orderDate;
 }
